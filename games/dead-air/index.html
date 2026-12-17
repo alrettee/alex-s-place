@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Dead Air</title>
+<!-- the numbers are not random -->
+<style>
+html,body{margin:0;height:100%;background:#000;color:#cfc8c0;font:16px/1.5 "Courier New",monospace;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{image-rendering:pixelated;width:min(100vw,160vh);aspect-ratio:8/5;max-height:100vh;background:#000}
+#hud{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;gap:10px;align-items:center;font-size:13px;color:#8d867d;z-index:2}
+#hud a,#hud button{color:#cfc8c0;background:#000a;border:1px solid #4a443d;border-radius:6px;padding:8px 12px;font:inherit;text-decoration:none;cursor:pointer;min-height:40px}
+#notes{flex:1}
+.ov{position:fixed;inset:0;z-index:5;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.ov h1{margin:0;font-size:clamp(28px,8vw,56px);letter-spacing:.12em;text-transform:uppercase;color:#e8e2d6}
+.ov pre{margin:0;white-space:pre-wrap;font:inherit;max-width:40ch;text-align:left}
+.small{font-size:13px;color:#7d776e;margin:0}
+.big{font-size:clamp(26px,7vw,48px);letter-spacing:.2em;color:#e8e2d6;margin:0}
+#stick,#use{display:none;position:fixed;bottom:max(22px,env(safe-area-inset-bottom));z-index:3}
+#stick{left:max(22px,env(safe-area-inset-left));width:130px;height:130px;border-radius:50%;background:#fff1;border:2px solid #fff3;touch-action:none}
+#knob{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:#fff3;pointer-events:none}
+#use{right:max(22px,env(safe-area-inset-right));width:96px;height:96px;border-radius:50%;background:#e8e2d622;border:2px solid #fff4;color:#e8e2d6;font:700 18px "Courier New",monospace}
+@media (hover:none){#stick,#use{display:block}}
+#disp{font-size:44px;letter-spacing:.4em;padding:10px 20px;border:2px solid #4a443d;min-width:5.2ch}
+#keys{display:grid;grid-template-columns:repeat(3,76px);gap:10px}
+#keys button,#xpad{font:700 24px "Courier New",monospace;min-height:64px;background:#14110f;color:#e8e2d6;border:2px solid #4a443d;border-radius:8px;cursor:pointer}
+#xpad{min-height:44px;padding:0 18px;font-size:16px}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="hud"><a href="/" target="_top" aria-label="Back to Game Shelf">←</a><span id="notes">NOTES 0/4</span><button id="mute">SOUND ON</button></div>
+<div id="stick"><div id="knob"></div></div>
+<button id="use">USE</button>
+
+<div class="ov" id="intro">
+  <h1>Dead Air</h1>
+  <p class="small">Fragment 3 of 3</p>
+  <pre id="introtxt"></pre>
+  <p class="small">Move: WASD, arrows or the stick<br>Use: E, Space or the USE button</p>
+  <p class="small">Tap or press any key to begin</p>
+</div>
+<div class="ov" id="card" hidden><pre id="cardtxt"></pre><p class="small">tap or press any key</p></div>
+<div class="ov" id="pad" hidden><p class="small">KEYPAD · 4 DIGITS</p><div id="disp">----</div><div id="keys"></div><button id="xpad">Close</button></div>
+<div class="ov" id="end" hidden><pre id="endtxt"></pre><p class="big" id="fragword"></p><p id="frags" class="small"></p><p id="endmore" class="small"></p><a class="small" href="/" target="_top" style="color:#cfc8c0">Back to Game Shelf</a></div>
+
+<script>
+(() => {
+const L = {"n": 3, "title": "Dead Air", "kind": "rooms", "code": "8502", "fragment": "BEHIND", "pal": {"f1": "#22262b", "f2": "#1e2226", "w": "#101418", "t": "#2a3138", "o": "#3a4550"}, "intro": "The station went off the air in 1987.\nTonight, the ON AIR sign is lit again.\n\nSomething is standing in the dark. Keep your light on it.", "end": "The ON AIR sign goes dark. A calm voice comes through every speaker, reading one word, again and again:", "notes": {"a": "A reel-to-reel tape marked DO NOT PLAY. You play it. A calm voice reads numbers, then reads your name.\n\nThe logbook beside it:\nfirst digit: 8", "b": "BROADCAST LOG\n3:00 AM: signal received from inside the building.\nThe studio is on the second floor.\nThis is the first floor.\n\nsecond digit: 5", "c": "The ON AIR sign has been lit since 1987. Nobody is paying the power bill.\n\nStuck to the glass:\nthird digit: 0", "d": "A headset on the desk. In it, you can hear your own footsteps, a few seconds before you take them.\n\nlast digit: 2"}, "map": ["########################", "#.....#.....#....#.....#", "#.....#.c........#...W.#", "#.a...#..........#.....#", "#.....#..........#.....#", "#.....#.....#....#.....#", "#.oo..#..b..#...K#.....#", "#.....#.....#....D...E.#", "#.....#.....#.oo.#.....#", "#.....#.ooo.#....#.....#", "#...........#....#.....#", "#...........#....#.....#", "#.P.........#..d.#.....#", "#.....#.....#....#.....#", "########################"]};
+const T = 20, W = 24, H = 15, $ = i => document.getElementById(i);
+const cv = $("c"), g = cv.getContext("2d");
+cv.width = W * T; cv.height = H * T;
+const mk = () => { const c = document.createElement("canvas"); c.width = W * T; c.height = H * T; return c; };
+const dk = mk(), d = dk.getContext("2d"), bg = mk(), b = bg.getContext("2d");
+console.log("some doors open from the inside");
+
+const grid = L.map.map(r => r.split(""));
+let start = {x: 0, y: 0}, wsp = {x: 0, y: 0};
+grid.forEach((r, y) => r.forEach((c, x) => {
+  if (c === "P") { start = {x: x * T + 10, y: y * T + 10}; r[x] = "."; }
+  if (c === "W") { wsp = {x: x * T + 10, y: y * T + 10}; r[x] = "."; }
+}));
+const SOLID = "#oKD";
+const solidAt = (px, py) => { const x = px / T | 0, y = py / T | 0; return x < 0 || y < 0 || x >= W || y >= H || SOLID.includes(grid[y][x]); };
+const hsh = (x, y) => ((x * 73856093) ^ (y * 19349663)) & 7;
+const P = {x: start.x, y: start.y, a: 0, step: 0, mv: false};
+const Wt = {x: wsp.x, y: wsp.y, on: false, frozen: false};
+const read = {};
+let t = 0, modal = "intro", caught = 0, grace = 7, cardCb = null, cardAt = 0, buf = "", doorOpen = false;
+
+function drawBg() {
+  const p = L.pal;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = grid[y][x], X = x * T, Y = y * T;
+    b.fillStyle = hsh(x, y) < 4 ? p.f1 : p.f2; b.fillRect(X, Y, T, T);
+    if (hsh(x + 5, y + 9) === 0) { b.fillStyle = "rgba(255,255,255,.03)"; b.fillRect(X + 4, Y + 6, 6, 3); }
+    if (c === "#") {
+      if (L.kind === "trees") { b.fillStyle = p.w; b.beginPath(); b.arc(X + 10, Y + 10, 11, 0, 7); b.fill(); b.fillStyle = p.t; b.beginPath(); b.arc(X + 8, Y + 8, 6, 0, 7); b.fill(); }
+      else { b.fillStyle = p.w; b.fillRect(X, Y, T, T); b.fillStyle = p.t; b.fillRect(X, Y, T, 4); }
+    } else if (c === "o") {
+      b.fillStyle = p.o; b.fillRect(X + 1, Y + 2, T - 2, T - 4); b.fillStyle = "rgba(255,255,255,.07)"; b.fillRect(X + 1, Y + 2, T - 2, 3);
+    } else if (c === "K") {
+      b.fillStyle = "#222"; b.fillRect(X + 2, Y + 2, 16, 16); b.fillStyle = "#400"; b.fillRect(X + 5, Y + 5, 10, 5); b.fillStyle = "#f33"; b.fillRect(X + 14, Y + 13, 2, 2);
+    } else if (c === "D") {
+      b.fillStyle = "#3a3128"; b.fillRect(X, Y, T, T); b.fillStyle = "#5a4a38"; b.fillRect(X + 2, Y + 1, 16, 18); b.fillStyle = "#d33"; b.fillRect(X + 14, Y + 9, 3, 3);
+    } else if (c === "E") {
+      b.fillStyle = "#d8d2c0"; b.fillRect(X + 2, Y + 2, 16, 16);
+    }
+  }
+}
+drawBg();
+
+const spots = [];
+grid.forEach((r, y) => r.forEach((c, x) => { if ("abcdKD".includes(c)) spots.push({c, x, y}); }));
+const spotCh = s => grid[s.y][s.x];
+
+// ---------- audio ----------
+let ac, out, muted = false;
+function audio() {
+  if (ac) return;
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    out = ac.createGain(); out.connect(ac.destination);
+    const dg = ac.createGain(); dg.gain.value = .07; dg.connect(out);
+    [48, 48.8, 96.3].forEach((f, i) => { const o = ac.createOscillator(); o.frequency.value = f; o.type = i === 2 ? "triangle" : "sine"; const og = ac.createGain(); og.gain.value = i === 2 ? .25 : 1; o.connect(og); og.connect(dg); o.start(); });
+    creak();
+  } catch (e) {}
+}
+function tone(f, dur, type, vol, slide) {
+  if (!ac) return;
+  const o = ac.createOscillator(), gn = ac.createGain(), n = ac.currentTime;
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, n);
+  if (slide) o.frequency.linearRampToValueAtTime(f + slide, n + dur);
+  gn.gain.setValueAtTime(vol || .12, n); gn.gain.exponentialRampToValueAtTime(.001, n + dur);
+  o.connect(gn); gn.connect(out); o.start(); o.stop(n + dur);
+}
+function creak() { tone(110 + Math.random() * 60, .7, "sawtooth", .04, -50); setTimeout(creak, 7000 + Math.random() * 12000); }
+$("mute").onclick = () => { muted = !muted; if (out) out.gain.value = muted ? 0 : 1; $("mute").textContent = muted ? "SOUND OFF" : "SOUND ON"; };
+
+// ---------- input ----------
+const keys = {}; let sv = {x: 0, y: 0};
+addEventListener("keydown", e => {
+  audio();
+  const k = e.key;
+  if (modal === "intro") { hideIntro(); return; }
+  if (modal === "pad") { padKey(k); e.preventDefault(); return; }
+  if (modal === "card") { closeCard(true); return; }
+  if (modal === "end") return;
+  const lk = k.toLowerCase(); keys[lk] = true;
+  if (lk === "e" || lk === " " || lk === "enter") { interact(); e.preventDefault(); }
+  if (lk.startsWith("arrow")) e.preventDefault();
+});
+addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+
+const st = $("stick"), kn = $("knob"); let sid = null;
+function mv(e) {
+  const r = st.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, max = r.width / 2;
+  let dx = e.clientX - cx, dy = e.clientY - cy; const m = Math.hypot(dx, dy);
+  if (m > max) { dx *= max / m; dy *= max / m; }
+  sv = Math.hypot(dx, dy) / max < .2 ? {x: 0, y: 0} : {x: dx / max, y: dy / max};
+  kn.style.transform = "translate(" + dx + "px," + dy + "px)";
+}
+st.addEventListener("pointerdown", e => { audio(); sid = e.pointerId; st.setPointerCapture(sid); mv(e); });
+st.addEventListener("pointermove", e => { if (e.pointerId === sid) mv(e); });
+const endStick = e => { if (e.pointerId === sid) { sid = null; sv = {x: 0, y: 0}; kn.style.transform = ""; } };
+st.addEventListener("pointerup", endStick); st.addEventListener("pointercancel", endStick);
+$("use").addEventListener("pointerdown", e => { audio(); e.preventDefault(); if (modal === "intro") hideIntro(); else interact(); });
+
+function readInput() {
+  let x = sv.x, y = sv.y;
+  if (keys.arrowleft || keys.a) x -= 1; if (keys.arrowright || keys.d) x += 1;
+  if (keys.arrowup || keys.w) y -= 1; if (keys.arrowdown || keys.s) y += 1;
+  const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+  return [x, y];
+}
+
+// ---------- overlays ----------
+$("introtxt").textContent = L.intro;
+function hideIntro() { audio(); $("intro").hidden = true; modal = null; }
+$("intro").addEventListener("pointerup", () => { if (modal === "intro") hideIntro(); });
+function card(text, cb) { modal = "card"; cardAt = performance.now(); cardCb = cb || null; $("cardtxt").textContent = text; $("card").hidden = false; }
+function closeCard(force) {
+  if (!force && performance.now() - cardAt < 350) return;
+  $("card").hidden = true; modal = null;
+  if (cardCb) { const f = cardCb; cardCb = null; f(); }
+}
+$("card").addEventListener("pointerup", () => closeCard(false));
+
+function showPad() { $("disp").textContent = (buf + "----").slice(0, 4); }
+function padPress(v) {
+  if (v === "C") buf = "";
+  else if (v === "X") { $("pad").hidden = true; modal = null; return; }
+  else if (v === "OK") { submit(); return; }
+  else if (buf.length < 4) buf += v;
+  showPad();
+}
+function padKey(k) {
+  if (k.length === 1 && k >= "0" && k <= "9") padPress(k);
+  else if (k === "Backspace") { buf = buf.slice(0, -1); showPad(); }
+  else if (k === "Enter") padPress("OK");
+  else if (k === "Escape") padPress("X");
+}
+["1","2","3","4","5","6","7","8","9","C","0","OK"].forEach(v => {
+  const bt = document.createElement("button"); bt.textContent = v;
+  bt.addEventListener("click", () => padPress(v)); $("keys").appendChild(bt);
+});
+$("xpad").addEventListener("click", () => padPress("X"));
+function submit() {
+  if (buf === L.code) {
+    doorOpen = true;
+    grid.forEach(r => r.forEach((c, x) => { if (c === "D") r[x] = "."; }));
+    drawBg(); $("pad").hidden = true; modal = null;
+    tone(300, .15, "sine", .15); setTimeout(() => tone(450, .35, "sine", .15), 160);
+    card("Somewhere in the dark, a lock clicks open.");
+  } else {
+    $("disp").textContent = "ERR!"; tone(120, .4, "square", .08); buf = ""; setTimeout(showPad, 700);
+  }
+}
+
+function noteCount() { return Object.keys(read).length; }
+function interact() {
+  if (modal) return;
+  let best = null, bd = 28;
+  spots.forEach(s => {
+    const c = spotCh(s); if (c === ".") return;
+    const dist = Math.hypot(s.x * T + 10 - P.x, s.y * T + 10 - P.y);
+    if (dist < bd) { bd = dist; best = s; }
+  });
+  if (!best) return;
+  const c = spotCh(best);
+  if ("abcd".includes(c)) { read[c] = true; $("notes").textContent = "NOTES " + noteCount() + "/4"; tone(520, .25, "sine", .1); card(L.notes[c]); }
+  else if (c === "K") { modal = "pad"; buf = ""; showPad(); $("pad").hidden = false; }
+  else if (c === "D") card("Locked. A keypad glows red somewhere nearby.");
+}
+
+// ---------- the thing in the dark ----------
+function update(dt) {
+  if (modal) return;
+  if (caught > 0) { caught -= dt; return; }
+  const [ix, iy] = readInput();
+  P.mv = !!(ix || iy);
+  if (P.mv) {
+    P.a = Math.atan2(iy, ix); P.step += dt * 11;
+    const sp = 68, r = 5;
+    const tryMove = (dx, dy) => { const nx = P.x + dx, ny = P.y + dy; if (!(solidAt(nx - r, ny - r + 3) || solidAt(nx + r, ny - r + 3) || solidAt(nx - r, ny + r) || solidAt(nx + r, ny + r))) { P.x = nx; P.y = ny; } };
+    tryMove(ix * sp * dt, 0); tryMove(0, iy * sp * dt);
+  }
+  if (grid[P.y / T | 0][P.x / T | 0] === "E") { finish(); return; }
+  grace -= dt;
+  if (grace <= 0) Wt.on = true;
+  if (Wt.on) {
+    const dx = P.x - Wt.x, dy = P.y - Wt.y, dist = Math.hypot(dx, dy) || 1;
+    const ang = Math.atan2(-dy, -dx), diff = Math.abs(Math.atan2(Math.sin(ang - P.a), Math.cos(ang - P.a)));
+    Wt.frozen = dist < 155 && diff < .5;
+    if (!Wt.frozen) { const sp = 15 + noteCount() * 3; Wt.x += dx / dist * sp * dt; Wt.y += dy / dist * sp * dt; }
+    if (dist < 9) {
+      caught = 1.3; tone(70, .9, "sawtooth", .22, -40);
+      P.x = start.x; P.y = start.y; Wt.x = wsp.x; Wt.y = wsp.y; Wt.on = false; grace = 6;
+    }
+  }
+}
+
+// ---------- drawing ----------
+function person() {
+  const x = P.x | 0, y = P.y | 0, a = P.a, s = Math.sin(a), c = Math.cos(a);
+  const up = s < -.5, down = s > .5, side = !up && !down;
+  const sw = P.mv ? Math.sin(P.step) * 2.5 : 0;
+  g.save(); g.translate(x, y);
+  g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(0, 6, 6, 3, 0, 0, 7); g.fill();
+  g.fillStyle = "#2b3a5c"; g.fillRect(-4, 2 + sw, 3, 5); g.fillRect(1, 2 - sw, 3, 5);
+  g.fillStyle = "#111"; g.fillRect(-4, 6.5 + sw, 3, 2); g.fillRect(1, 6.5 - sw, 3, 2);
+  g.fillStyle = "#b5483a"; g.beginPath(); g.ellipse(0, -1, 6, 4.5, 0, 0, 7); g.fill();
+  g.fillStyle = "#9c3c30"; g.fillRect(-7, -2 + (P.mv ? -sw / 2 : 0), 2, 5); g.fillRect(5, -2 + (P.mv ? sw / 2 : 0), 2, 5);
+  g.fillStyle = "#e2b48f"; g.beginPath(); g.arc(0, -6, 4.2, 0, 7); g.fill();
+  g.fillStyle = "#3b2a20";
+  if (up) { g.beginPath(); g.arc(0, -6, 4.4, 0, 7); g.fill(); }
+  else if (down) { g.beginPath(); g.arc(0, -6.6, 4.4, Math.PI, 0); g.fill(); g.fillStyle = "#111"; g.fillRect(-2, -5.5, 1, 1.4); g.fillRect(1, -5.5, 1, 1.4); }
+  else { const f = c > 0 ? 1 : -1; g.beginPath(); g.arc(-f * 1.2, -6.4, 4.4, 0, 7); g.fill(); g.fillStyle = "#e2b48f"; g.fillRect(f * 1.5, -7, 2.6, 4); g.fillStyle = "#111"; g.fillRect(f * 2, -6, 1, 1.4); }
+  g.fillStyle = "#ffe9a0"; g.fillRect(c * 7 - 1.5, -1 + s * 5 - 1.5, 3, 3);
+  g.restore();
+}
+function figure() {
+  const sh = Wt.frozen ? 0 : Math.sin(t * 9);
+  g.save(); g.translate(Wt.x | 0, Wt.y | 0);
+  g.fillStyle = "rgba(0,0,0,.4)"; g.beginPath(); g.ellipse(0, 5, 6, 3, 0, 0, 7); g.fill();
+  g.fillStyle = "#d9d6cf"; g.fillRect(-3 + sh, -14, 6, 18); g.fillRect(-6 + sh, -12, 2, 15); g.fillRect(4 + sh, -12, 2, 15);
+  g.beginPath(); g.arc(sh, -17, 4, 0, 7); g.fill();
+  g.fillStyle = "#000"; g.fillRect(-2 + sh, -18.5, 1.6, 3); g.fillRect(0.6 + sh, -18.5, 1.6, 3); g.fillRect(-1 + sh, -14.5, 2, 1.5);
+  g.restore();
+}
+function items() {
+  spots.forEach(s => {
+    const c = spotCh(s); if (!"abcd".includes(c)) return;
+    const X = s.x * T, Y = s.y * T, done = read[c];
+    g.fillStyle = done ? "#6b665e" : "#e9e4d3"; g.fillRect(X + 5, Y + 6, 10, 8);
+    g.fillStyle = "#0006"; g.fillRect(X + 7, Y + 8, 6, 1); g.fillRect(X + 7, Y + 11, 5, 1);
+  });
+}
+function darkness() {
+  const fl = (Math.random() < .015 ? .5 : 1) * (1 + Math.sin(t * 2) * .03);
+  d.globalCompositeOperation = "source-over"; d.fillStyle = "rgba(0,0,0,.965)"; d.fillRect(0, 0, W * T, H * T);
+  d.globalCompositeOperation = "destination-out";
+  const r = 36 * fl, ga = d.createRadialGradient(P.x, P.y, 4, P.x, P.y, r);
+  ga.addColorStop(0, "rgba(0,0,0,1)"); ga.addColorStop(1, "rgba(0,0,0,0)");
+  d.fillStyle = ga; d.beginPath(); d.arc(P.x, P.y, r, 0, 7); d.fill();
+  d.save(); d.translate(P.x, P.y); d.rotate(P.a);
+  const gr = d.createRadialGradient(0, 0, 6, 0, 0, 155 * fl);
+  gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+  d.fillStyle = gr; d.beginPath(); d.moveTo(0, 0); d.arc(0, 0, 155 * fl, -.5, .5); d.closePath(); d.fill(); d.restore();
+  g.drawImage(dk, 0, 0);
+}
+function glitch() {
+  for (let i = 0; i < 9; i++) { const y = Math.random() * 300 | 0, h = 4 + (Math.random() * 28 | 0); g.drawImage(cv, 0, y, 480, h, (Math.random() - .5) * 40, y, 480, h); }
+  g.fillStyle = "rgba(255,0,0,.14)"; g.fillRect(0, 0, 480, 300);
+  g.fillStyle = "#fff"; g.font = "bold 22px monospace"; g.textAlign = "center";
+  g.fillText("KEEP THE LIGHT ON ME", 240, 150);
+}
+function draw() {
+  g.drawImage(bg, 0, 0); items();
+  const list = [{y: P.y, f: person}];
+  if (Wt.on) list.push({y: Wt.y, f: figure});
+  list.sort((p, q) => p.y - q.y).forEach(o => o.f());
+  darkness();
+  if (Wt.on && Math.hypot(Wt.x - P.x, Wt.y - P.y) < 230) {
+    g.fillStyle = "rgba(255,255,255," + (.5 + Math.sin(t * 5) * .3) + ")";
+    g.fillRect(Wt.x - 3, Wt.y - 19, 2, 2); g.fillRect(Wt.x + 1, Wt.y - 19, 2, 2);
+  }
+  if (caught > 0) glitch();
+}
+
+function finish() {
+  modal = "end"; tone(200, 1.2, "sine", .12, -60);
+  let fr = {}; try { fr = JSON.parse(localStorage.getItem("frag")) || {}; } catch (e) {}
+  fr[L.n] = L.fragment; try { localStorage.setItem("frag", JSON.stringify(fr)); } catch (e) {}
+  const words = [1, 2, 3].map(i => fr[i] || "???"), all = words.every(w => w !== "???");
+  $("endtxt").textContent = L.end; $("fragword").textContent = L.fragment;
+  $("frags").textContent = "FRAGMENTS: " + words.join("  ");
+  $("endmore").textContent = all ? "All three found. Whatever you do, do not turn around." : "Fragment " + L.n + " of 3 recorded. There are others.";
+  $("end").hidden = false;
+}
+
+let last = performance.now();
+function loop(n) { const dt = Math.min(.05, (n - last) / 1000); last = n; t += dt; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+})();
+
+</script>
+</body>
+</html>

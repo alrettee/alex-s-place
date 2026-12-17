@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Bus Stop 9</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{display:grid;place-items:center;color:#e9e9e9;font:clamp(44px,11vw,96px)/1 "VT323","Courier New",monospace;letter-spacing:.08em;text-transform:uppercase;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#go{background:none;border:0;padding:20px 30px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;text-shadow:-2px 0 rgba(255,0,60,.75),2px 0 rgba(0,200,255,.75)}
+#go.gl{animation:gl .17s steps(2) 1}
+@keyframes gl{0%{transform:translateX(-8px)}50%{transform:translateX(10px) skewX(-6deg)}100%{transform:none}}
+#player{position:fixed;inset:0;background:#000}
+#player[hidden]{display:none}
+iframe{width:100%;height:100%;border:0;background:#000}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<button id="go">Bus Stop 9</button>
+<div id="player" hidden><iframe id="frame" title="Game" allow="fullscreen; gamepad; autoplay"></iframe></div>
+<script>
+const GAME = "games/bus-stop-9/index.html";
+const go = document.getElementById("go");
+function play(){ document.getElementById("frame").src = GAME; document.getElementById("player").hidden = false; document.getElementById("frame").focus(); }
+go.onclick = play;
+go.focus();
+document.addEventListener("keydown", e => {
+  if (document.getElementById("player").hidden && ["Enter", " ", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) { e.preventDefault(); play(); }
+});
+(function slip(){ setTimeout(() => { go.classList.add("gl"); setTimeout(() => go.classList.remove("gl"), 180); slip(); }, 6000 + Math.random() * 9000); })();
+</script>
+</body>
+</html>

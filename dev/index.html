@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add games</title>
+<style>
+body{margin:0 auto;max-width:480px;padding:24px 20px;background:#0e0b24;color:#f6f3ff;font:700 1rem/1.5 "Trebuchet MS",Verdana,sans-serif}
+h1{color:#ffc233;text-transform:uppercase}
+input,button{font:inherit;box-sizing:border-box;border:3px solid #6c3bff;border-radius:12px;padding:10px 12px;background:#1b1540;color:inherit}
+input{width:100%;margin:4px 0 14px}
+button{cursor:pointer;background:#3de0c0;color:#0e0b24;border-color:#0e0b24}
+ul{padding:0;list-style:none}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Add games</h1>
+<p id="intro" hidden>First time here. Pick a username and a password (8+ characters). You'll use them every time you add a game.</p>
+<form id="f">
+  <label>Username<input id="username" required autocomplete="username"></label>
+  <label>Password<input id="password" type="password" required autocomplete="current-password"></label>
+  <div id="gamefields">
+    <label>Game name<input id="title"></label>
+    <label>Game folder path<input id="path" placeholder="games/mygame"></label>
+  </div>
+  <button id="go">Add game</button>
+  <button type="button" id="load">Show games</button>
+</form>
+<p id="msg" role="status"></p>
+<ul id="list"></ul>
+<script>
+const $ = id => document.getElementById(id);
+let setup = false;
+
+function show(games){
+  $("list").replaceChildren(...games.map(g => {
+    const li = document.createElement("li"), x = document.createElement("button");
+    x.textContent = "Remove";
+    x.onclick = () => send({path:g.path, remove:true}, "Removed " + g.name);
+    li.append(g.name + " (" + g.path + ")", x);
+    return li;
+  }));
+}
+
+async function send(extra, done){
+  $("msg").textContent = "Working...";
+  try {
+    const r = await fetch("/api/games", {method:"POST", body:JSON.stringify({username:$("username").value, password:$("password").value, ...extra})});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    show(data);
+    $("msg").textContent = done + ".";
+    if (extra.action === "setup") location.reload();
+  } catch (e) { $("msg").textContent = e.message || "Something went wrong."; }
+}
+
+fetch("/api/status").then(r => r.json()).then(s => {
+  setup = !s.setup;
+  $("intro").hidden = !setup;
+  $("gamefields").hidden = setup;
+  $("load").hidden = setup;
+  $("go").textContent = setup ? "Create login" : "Add game";
+  $("password").autocomplete = setup ? "new-password" : "current-password";
+}).catch(() => $("msg").textContent = "Couldn't reach the server.");
+
+$("f").onsubmit = e => {
+  e.preventDefault();
+  if (setup) return send({action:"setup"}, "Login created");
+  let path = $("path").value.trim().replace(/\\/g,"/").replace(/^\/+|\/+$/g,"");
+  const name = $("title").value.trim();
+  if (!name || !path || path.includes(":")) { $("msg").textContent = "Enter a game name and a path like games/mygame."; return; }
+  if (!path.startsWith("games/")) path = "games/" + path;
+  if (!/\.html?$/i.test(path)) path += "/index.html";
+  send({name, path}, "Added " + name);
+};
+$("load").onclick = () => send({action:"check"}, "Loaded");
+</script>
+</body>
+</html>
