@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add games</title>
+<style>
+body{margin:0 auto;max-width:480px;padding:20px;background:#171433;color:#f3f1ff;font:16px/1.5 "Trebuchet MS",Verdana,sans-serif}
+h1{color:#ffd23f}
+input,button{font:inherit;box-sizing:border-box;border:2px solid #3a356e;border-radius:8px;padding:10px;background:#242050;color:inherit}
+input{width:100%;margin:4px 0 12px}
+button{cursor:pointer}
+li{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+ul{padding:0}
+</style>
+</head>
+<body>
+<h1>Add games</h1>
+<form id="f">
+  <label>GitHub username<input id="owner" required></label>
+  <label>Repository name<input id="repo" required></label>
+  <label>GitHub token<input id="token" type="password" required autocomplete="off"></label>
+  <label>Game name<input id="title"></label>
+  <label>Game folder path<input id="path" placeholder="games/mygame"></label>
+  <button>Add game</button>
+  <button type="button" id="load">Show current games</button>
+</form>
+<p id="msg" role="status"></p>
+<ul id="list"></ul>
+<script>
+const $ = id => document.getElementById(id);
+if (location.hostname.endsWith(".github.io")) {
+  $("owner").value = location.hostname.split(".")[0];
+  const first = location.pathname.split("/")[1];
+  $("repo").value = first === "dev" ? location.hostname : first;
+}
+
+async function api(options = {}) {
+  const url = `https://api.github.com/repos/${$("owner").value.trim()}/${$("repo").value.trim()}/contents/games.json`;
+  const r = await fetch(url, {...options, cache:"no-store", headers:{Authorization:"Bearer " + $("token").value.trim(), Accept:"application/vnd.github+json"}});
+  if (!r.ok) throw new Error("GitHub said " + r.status + ". Check the username, repository and token.");
+  return r.json();
+}
+const decode = b => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,"")), c => c.charCodeAt(0))));
+const encode = list => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(list, null, 2))));
+
+function show(games) {
+  $("list").replaceChildren(...games.map(g => {
+    const li = document.createElement("li"), x = document.createElement("button");
+    x.textContent = "Remove";
+    x.onclick = () => change(list => list.filter(a => a.path !== g.path), "Removed " + g.name);
+    li.append(g.name + " (" + g.path + ")", x);
+    return li;
+  }));
+}
+
+// read the newest list, edit it, save it back
+async function change(edit, done) {
+  if (!$("token").value) { $("msg").textContent = "Enter your token first."; return; }
+  $("msg").textContent = "Working...";
+  try {
+    const file = await api();
+    let games = decode(file.content);
+    if (edit) {
+      games = edit(games);
+      await api({method:"PUT", body:JSON.stringify({message:done, content:encode(games), sha:file.sha})});
+    }
+    show(games);
+    $("msg").textContent = done + (edit ? ". The site updates in a minute or two." : "");
+  } catch (e) { $("msg").textContent = e.message; }
+}
+
+$("load").onclick = () => change(null, "Loaded");
+$("f").onsubmit = e => {
+  e.preventDefault();
+  let path = $("path").value.trim().replace(/\\/g,"/").replace(/^\/+|\/+$/g,"");
+  const name = $("title").value.trim();
+  if (!name || !path || path.includes(":")) { $("msg").textContent = "Enter a game name and a path like games/mygame."; return; }
+  if (!path.startsWith("games/")) path = "games/" + path;
+  if (!/\.html?$/i.test(path)) path += "/index.html";
+  change(list => [...list.filter(a => a.path !== path), {name, path}], "Added " + name);
+};
+</script>
+</body>
+</html>

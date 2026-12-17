@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Shelf</title>
+<style>
+:root{--bg:#171433;--card:#242050;--text:#f3f1ff;--mute:#aaa5d6;--hi:#ffd23f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "Trebuchet MS",Verdana,sans-serif}
+header,main{max-width:1000px;margin:auto;padding:20px}
+h1{margin:0 0 12px;font-size:2.4rem;color:var(--hi)}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+input,button{font:inherit;border:2px solid var(--card);border-radius:8px;padding:10px 14px;background:var(--card);color:var(--text)}
+input{flex:1;min-width:180px}
+button{cursor:pointer}
+button:hover,:focus-visible{border-color:var(--hi);outline:none}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.tile{padding:0;overflow:hidden;text-align:left}
+.tile .art{background:#4b3f9e}
+.art{display:grid;place-items:center;aspect-ratio:4/3;font-size:3.5rem}
+.tile span{display:block;padding:8px 12px}
+#player{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column}
+#player[hidden]{display:none}
+#player .bar{padding:8px;align-items:center}
+#name{flex:1}
+iframe{flex:1;width:100%;border:0;background:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>Game Shelf</h1>
+  <div class="bar">
+    <input id="search" type="search" placeholder="Search games" aria-label="Search games">
+    <button id="random">Random game</button>
+  </div>
+</header>
+<main>
+  <div id="grid"></div>
+  <p id="empty" hidden></p>
+</main>
+<div id="player" hidden>
+  <div class="bar">
+    <button id="back">Back</button>
+    <strong id="name"></strong>
+    <button id="full">Full screen</button>
+  </div>
+  <iframe id="frame" title="Game" allow="fullscreen; gamepad; autoplay"></iframe>
+</div>
+
+<script>
+let games = [];
+
+const $ = id => document.getElementById(id);
+
+function open_(g){
+  $("name").textContent = g.name;
+  $("frame").src = g.path;
+  $("player").hidden = false;
+  $("frame").focus();
+}
+
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  e.className = cls; e.textContent = text;
+  return e;
+}
+
+function render(){
+  const q = $("search").value.toLowerCase();
+  const list = games.filter(g => g.name.toLowerCase().includes(q));
+  $("grid").replaceChildren(...list.map(g => {
+    const tile = el("button", "tile", "");
+    tile.append(el("div", "art", g.name[0].toUpperCase()), el("span", "", g.name));
+    tile.onclick = () => open_(g);
+    return tile;
+  }));
+  $("empty").textContent = games.length ? "No games match. Try a shorter search." : "No games yet.";
+  $("empty").hidden = list.length > 0;
+}
+
+$("search").oninput = render;
+$("random").onclick = () => { if (games.length) open_(games[Math.random() * games.length | 0]); };
+$("back").onclick = () => { $("player").hidden = true; $("frame").src = "about:blank"; };
+$("full").onclick = () => $("frame").requestFullscreen?.();
+render();
+fetch("games.json", {cache:"no-store"})
+  .then(r => r.json())
+  .then(list => { games = list; render(); })
+  .catch(() => { $("empty").textContent = "Couldn't load the games. Try reloading."; });
+</script>
+</body>
+</html>
